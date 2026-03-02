@@ -1,0 +1,429 @@
+// This is your Prisma schema file for IoT Edge Authentication System
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// USER MANAGEMENT
+// ============================================================================
+
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  passwordHash  String    @map("password_hash")
+  name          String?
+  role          UserRole  @default(USER)
+  isActive      Boolean   @default(true) @map("is_active")
+  emailVerified Boolean   @default(false) @map("email_verified")
+  
+  // Blockchain identity
+  walletAddress String?   @unique @map("wallet_address")
+  publicKey     String?   @map("public_key")
+  
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  lastLoginAt   DateTime? @map("last_login_at")
+  
+  // Relations
+  devices       Device[]
+  accessPolicies UserAccessPolicy[]
+  sessions      UserSession[]
+  auditLogs     AuditLog[]
+  
+  @@map("users")
+}
+
+enum UserRole {
+  ADMIN
+  USER
+  OPERATOR
+  VIEWER
+}
+
+model UserSession {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  token       String   @unique
+  userAgent   String?  @map("user_agent")
+  ipAddress   String?  @map("ip_address")
+  expiresAt   DateTime @map("expires_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+  
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("user_sessions")
+}
+
+// ============================================================================
+// DEVICE MANAGEMENT
+// ============================================================================
+
+model Device {
+  id              String        @id @default(uuid())
+  deviceId        String        @unique @map("device_id")
+  name            String
+  description     String?
+  type            DeviceType
+  status          DeviceStatus  @default(PENDING)
+  
+  // Owner
+  ownerId         String?       @map("owner_id")
+  owner           User?         @relation(fields: [ownerId], references: [id])
+  
+  // Edge server assignment
+  edgeServerId    String?       @map("edge_server_id")
+  edgeServer      EdgeServer?   @relation(fields: [edgeServerId], references: [id])
+  
+  // Cryptographic identity
+  publicKey       String        @map("public_key")
+  deviceToken     String?       @unique @map("device_token")
+  
+  // Blockchain identity
+  blockchainTxId  String?       @map("blockchain_tx_id")
+  identityDatum   Json?         @map("identity_datum")
+  
+  // Device attributes (for HoBAC)
+  attributes      Json          @default("{}")
+  capabilities    String[]      @default([])
+  
+  // Firmware info
+  firmwareVersion String?       @map("firmware_version")
+  lastFirmwareUpdate DateTime?  @map("last_firmware_update")
+  
+  // Connection info
+  lastSeenAt      DateTime?     @map("last_seen_at")
+  lastIpAddress   String?       @map("last_ip_address")
+  
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+  registeredAt    DateTime?     @map("registered_at")
+  
+  // Relations
+  sessions        DeviceSession[]
+  sensorData      SensorData[]
+  commands        DeviceCommand[]
+  auditLogs       AuditLog[]
+  
+  @@index([ownerId])
+  @@index([edgeServerId])
+  @@index([status])
+  @@map("devices")
+}
+
+enum DeviceType {
+  SENSOR
+  ACTUATOR
+  GATEWAY
+  CONTROLLER
+  OTHER
+}
+
+enum DeviceStatus {
+  PENDING
+  REGISTERED
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  REVOKED
+}
+
+model DeviceSession {
+  id              String    @id @default(uuid())
+  deviceId        String    @map("device_id")
+  sessionId       String    @unique @map("session_id")
+  
+  // Session key commitment (stored on-chain)
+  keyCommitment   String?   @map("key_commitment")
+  
+  // Session state
+  phase           String    @default("pending")
+  nonce1          String?
+  nonce2          String?
+  
+  // Validity
+  createdAt       DateTime  @default(now()) @map("created_at")
+  expiresAt       DateTime  @map("expires_at")
+  lastActivityAt  DateTime  @default(now()) @map("last_activity_at")
+  
+  // Metadata
+  edgeServerId    String?   @map("edge_server_id")
+  ipAddress       String?   @map("ip_address")
+  
+  device          Device    @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  
+  @@index([deviceId])
+  @@index([expiresAt])
+  @@map("device_sessions")
+}
+
+// ============================================================================
+// EDGE SERVER MANAGEMENT
+// ============================================================================
+
+model EdgeServer {
+  id              String    @id @default(uuid())
+  serverId        String    @unique @map("server_id")
+  name            String
+  description     String?
+  status          ServerStatus @default(OFFLINE)
+  
+  // Network info
+  host            String
+  mqttPort        Int       @default(8883) @map("mqtt_port")
+  coapPort        Int       @default(5684) @map("coap_port")
+  httpPort        Int       @default(8080) @map("http_port")
+  
+  // Cryptographic identity
+  publicKey       String    @map("public_key")
+  
+  // Location
+  location        String?
+  region          String?
+  
+  // Capacity
+  maxDevices      Int       @default(1000) @map("max_devices")
+  currentDevices  Int       @default(0) @map("current_devices")
+  
+  // Health
+  lastHeartbeat   DateTime? @map("last_heartbeat")
+  cpuUsage        Float?    @map("cpu_usage")
+  memoryUsage     Float?    @map("memory_usage")
+  
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  
+  // Relations
+  devices         Device[]
+  
+  @@map("edge_servers")
+}
+
+enum ServerStatus {
+  ONLINE
+  OFFLINE
+  MAINTENANCE
+  OVERLOADED
+}
+
+// ============================================================================
+// SENSOR DATA
+// ============================================================================
+
+model SensorData {
+  id          String    @id @default(uuid())
+  deviceId    String    @map("device_id")
+  sensorId    String    @map("sensor_id")
+  
+  value       Float
+  unit        String
+  quality     Int       @default(100)
+  
+  // Original timestamp from device
+  deviceTimestamp DateTime @map("device_timestamp")
+  
+  // Server receive time
+  receivedAt  DateTime  @default(now()) @map("received_at")
+  
+  // Optional metadata
+  metadata    Json?
+  
+  device      Device    @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  
+  @@index([deviceId, receivedAt])
+  @@index([sensorId, receivedAt])
+  @@map("sensor_data")
+}
+
+// ============================================================================
+// DEVICE COMMANDS
+// ============================================================================
+
+model DeviceCommand {
+  id          String        @id @default(uuid())
+  deviceId    String        @map("device_id")
+  
+  command     String
+  parameters  Json?
+  
+  status      CommandStatus @default(PENDING)
+  
+  // Execution
+  sentAt      DateTime?     @map("sent_at")
+  executedAt  DateTime?     @map("executed_at")
+  result      Json?
+  errorMessage String?      @map("error_message")
+  
+  // Audit
+  issuedBy    String?       @map("issued_by")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  expiresAt   DateTime      @map("expires_at")
+  
+  device      Device        @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  
+  @@index([deviceId, status])
+  @@map("device_commands")
+}
+
+enum CommandStatus {
+  PENDING
+  SENT
+  EXECUTED
+  FAILED
+  EXPIRED
+}
+
+// ============================================================================
+// ACCESS CONTROL (HoBAC)
+// ============================================================================
+
+model AccessPolicy {
+  id              String    @id @default(uuid())
+  name            String
+  description     String?
+  
+  // Policy definition
+  policy          Json
+  
+  // Combining algorithm
+  combiningAlgorithm String @default("deny-overrides") @map("combining_algorithm")
+  
+  priority        Int       @default(0)
+  isActive        Boolean   @default(true) @map("is_active")
+  
+  // Blockchain anchoring
+  blockchainTxId  String?   @map("blockchain_tx_id")
+  policyHash      String?   @map("policy_hash")
+  
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  
+  // Relations
+  userPolicies    UserAccessPolicy[]
+  
+  @@map("access_policies")
+}
+
+model UserAccessPolicy {
+  id          String    @id @default(uuid())
+  userId      String    @map("user_id")
+  policyId    String    @map("policy_id")
+  
+  // Optional constraints
+  constraints Json?
+  validFrom   DateTime? @map("valid_from")
+  validUntil  DateTime? @map("valid_until")
+  
+  createdAt   DateTime  @default(now()) @map("created_at")
+  
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  policy      AccessPolicy @relation(fields: [policyId], references: [id], onDelete: Cascade)
+  
+  @@unique([userId, policyId])
+  @@map("user_access_policies")
+}
+
+// ============================================================================
+// AUDIT LOGGING
+// ============================================================================
+
+model AuditLog {
+  id          String    @id @default(uuid())
+  
+  // Actor
+  actorType   ActorType @map("actor_type")
+  actorId     String    @map("actor_id")
+  
+  // Action
+  action      String
+  resource    String
+  resourceId  String?   @map("resource_id")
+  
+  // Result
+  success     Boolean
+  errorCode   String?   @map("error_code")
+  
+  // Context
+  ipAddress   String?   @map("ip_address")
+  userAgent   String?   @map("user_agent")
+  metadata    Json?
+  
+  // Blockchain proof
+  blockchainTxId String? @map("blockchain_tx_id")
+  
+  createdAt   DateTime  @default(now()) @map("created_at")
+  
+  // Optional relations
+  user        User?     @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  device      Device?   @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  
+  @@index([actorType, actorId])
+  @@index([action, createdAt])
+  @@index([resource, resourceId])
+  @@map("audit_logs")
+}
+
+enum ActorType {
+  USER
+  DEVICE
+  EDGE_SERVER
+  SYSTEM
+}
+
+// ============================================================================
+// BLOCKCHAIN TRANSACTIONS
+// ============================================================================
+
+model BlockchainTransaction {
+  id              String    @id @default(uuid())
+  txHash          String    @unique @map("tx_hash")
+  
+  type            TxType
+  status          TxStatus  @default(PENDING)
+  
+  // Related entity
+  entityType      String?   @map("entity_type")
+  entityId        String?   @map("entity_id")
+  
+  // Transaction data
+  datumHash       String?   @map("datum_hash")
+  datum           Json?
+  
+  // Confirmation
+  blockNumber     Int?      @map("block_number")
+  confirmations   Int       @default(0)
+  confirmedAt     DateTime? @map("confirmed_at")
+  
+  // Errors
+  errorMessage    String?   @map("error_message")
+  
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  
+  @@index([type, status])
+  @@index([entityType, entityId])
+  @@map("blockchain_transactions")
+}
+
+enum TxType {
+  IDENTITY_REGISTER
+  IDENTITY_UPDATE
+  IDENTITY_REVOKE
+  SESSION_CREATE
+  SESSION_REVOKE
+  POLICY_CREATE
+  POLICY_UPDATE
+  AUDIT_ANCHOR
+}
+
+enum TxStatus {
+  PENDING
+  SUBMITTED
+  CONFIRMED
+  FAILED
+}

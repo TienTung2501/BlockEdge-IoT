@@ -1,0 +1,61 @@
+version: '3.8'
+
+# Development overrides
+# Usage: docker-compose -f docker-compose.yml -f docker-compose.dev.yml up
+
+services:
+  # ==========================================
+  # Database with exposed ports
+  # ==========================================
+  
+  postgres:
+    ports:
+      - "5432:5432"
+
+  redis:
+    ports:
+      - "6379:6379"
+
+  # ==========================================
+  # Backend with hot reload
+  # ==========================================
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    environment:
+      NODE_ENV: development
+    volumes:
+      - ./backend/src:/app/src:ro
+      - ./backend/prisma:/app/prisma:ro
+    command: npm run dev
+
+  # ==========================================
+  # Edge Server with hot reload
+  # ==========================================
+
+  edge-server:
+    build:
+      context: ./edge-server
+      dockerfile: Dockerfile.dev
+    environment:
+      RUST_LOG: debug
+    volumes:
+      - ./edge-server/src:/app/src:ro
+    command: cargo watch -x run
+
+  # ==========================================
+  # Web Dashboard with Vite dev server
+  # ==========================================
+
+  web-dashboard:
+    build:
+      context: ./web-dashboard
+      dockerfile: Dockerfile.dev
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./web-dashboard/src:/app/src:ro
+      - ./web-dashboard/public:/app/public:ro
+    command: npm run dev -- --host 0.0.0.0

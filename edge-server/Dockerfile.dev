@@ -1,0 +1,22 @@
+# Development Dockerfile for Edge Server
+FROM rust:1.75-alpine
+
+WORKDIR /app
+
+# Install build dependencies and cargo-watch
+RUN apk add --no-cache musl-dev openssl-dev openssl-libs-static pkgconfig && \
+    cargo install cargo-watch
+
+# Copy files
+COPY Cargo.toml Cargo.lock ./
+COPY src ./src
+
+# Pre-compile dependencies
+RUN cargo build
+
+# Expose ports
+EXPOSE 8080
+EXPOSE 5683/udp
+
+# Run with cargo-watch for hot reload
+CMD ["cargo", "watch", "-x", "run"]

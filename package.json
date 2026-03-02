@@ -1,0 +1,33 @@
+{
+  "name": "iot-edge-authentication",
+  "version": "1.0.0",
+  "description": "Lightweight Authentication and Access Control for IoT Edge Devices using Cardano Blockchain",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "clean": "rm -rf dist",
+    "dev": "tsx src/index.ts",
+    "test": "vitest",
+    "edge-server": "tsx src/edge-server/server.ts",
+    "device-sim": "tsx src/device/simulator.ts"
+  },
+  "dependencies": {
+    "@lucid-evolution/lucid": "^0.3.53",
+    "@noble/hashes": "^1.6.0",
+    "dotenv": "^16.6.1",
+    "express": "^4.18.2",
+    "ws": "^8.14.2"
+  },
+  "devDependencies": {
+    "@lucid-evolution/utils": "^0.1.66",
+    "@types/express": "^4.17.21",
+    "@types/node": "^20.19.27",
+    "@types/ws": "^8.5.10",
+    "cbor": "^10.0.11",
+    "tsx": "^4.7.0",
+    "typescript": "^5.3.0",
+    "vitest": "^1.0.0"
+  }
+}

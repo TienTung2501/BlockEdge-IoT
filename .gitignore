@@ -1,0 +1,188 @@
+# ==========================================
+# IoT Verify Edge - Git Ignore
+# ==========================================
+
+# ==========================================
+# Environment & Configuration
+# ==========================================
+.env
+.env.local
+.env.*.local
+.env.production
+!.env.example
+
+# ==========================================
+# Dependencies
+# ==========================================
+node_modules/
+.pnpm-store/
+jspm_packages/
+bower_components/
+
+# ==========================================
+# Build Outputs
+# ==========================================
+dist/
+build/
+out/
+.next/
+.nuxt/
+.output/
+.cache/
+
+# ==========================================
+# TypeScript
+# ==========================================
+*.tsbuildinfo
+.tscache/
+
+# ==========================================
+# Rust
+# ==========================================
+target/
+Cargo.lock
+*.rs.bk
+
+# ==========================================
+# Python
+# ==========================================
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+env/
+venv/
+.venv/
+pip-log.txt
+pip-delete-this-directory.txt
+.eggs/
+*.egg-info/
+*.egg
+
+# ==========================================
+# IDE & Editors
+# ==========================================
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+*.sublime-workspace
+*.sublime-project
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+
+# ==========================================
+# OS Files
+# ==========================================
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+# ==========================================
+# Logs
+# ==========================================
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+pnpm-debug.log*
+
+# ==========================================
+# Testing
+# ==========================================
+coverage/
+.nyc_output/
+*.lcov
+.coverage
+htmlcov/
+.pytest_cache/
+.hypothesis/
+
+# ==========================================
+# Database
+# ==========================================
+*.sqlite
+*.sqlite3
+*.db
+prisma/migrations/
+
+# ==========================================
+# React Native / Expo
+# ==========================================
+.expo/
+.expo-shared/
+web-build/
+*.keystore
+*.jks
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+
+# ==========================================
+# Docker
+# ==========================================
+docker-compose.override.yml
+
+# ==========================================
+# Secrets & Keys
+# ==========================================
+*.pem
+*.key
+*.crt
+*.cer
+*.p12
+*.pfx
+secrets/
+.secrets/
+
+# ==========================================
+# IoT Firmware
+# ==========================================
+*.bin
+*.elf
+*.hex
+*.map
+.pio/
+.pioenvs/
+.piolibdeps/
+
+# ==========================================
+# Cardano / Blockchain
+# ==========================================
+*.skey
+*.vkey
+*.addr
+cardano-data/
+node-ipc/
+
+# ==========================================
+# Documentation Build
+# ==========================================
+site/
+_site/
+.docusaurus/
+
+# ==========================================
+# Misc
+# ==========================================
+*.bak
+*.tmp
+*.temp
+tmp/
+temp/
+.tmp/
+.temp/
+*.orig
+*.patch
